@@ -8,6 +8,7 @@ Kubernetes cluster and is reachable over HTTPS using the MCP **Streamable HTTP**
 | --- | --- | --- | --- |
 | CRIC | ATLAS CRIC: sites, PanDA queues, DDM endpoints and their statuses | `https://cric.af.atlas-ml.org/mcp` | [CRIC](CRIC/README.md) |
 | Elasticsearch | Search the UChicago AF Elasticsearch indices | `https://es.af.atlas-ml.org/mcp` | [Elasticsearch](Elasticsearch/README.md) |
+| FTS | ATLAS file transfers in FTS: jobs, files, failures, link and storage configuration (via the FTS team's central fts-mcp) | `https://fts.af.atlas-ml.org/mcp` | [FTS](FTS/README.md) |
 | GGUS | Read, create and update GGUS helpdesk tickets | `https://ggus.af.atlas-ml.org/mcp` | [GGUS](GGUS/README.md) |
 | Knowledge | The USATLAS Analysis Facility documentation | `https://knowledge.af.atlas-ml.org/mcp` | [Knowledge](Knowledge/README.md) |
 | Executor | Run shell commands on AF login nodes over SSH | `https://executor.af.atlas-ml.org/mcp` | [Executor](Executor/README.md) |

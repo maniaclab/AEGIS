@@ -1,0 +1,120 @@
+kind: Service
+apiVersion: v1
+metadata:
+  name: mcp-server-fts
+  namespace: aegis
+spec:
+  selector:
+    app: mcp-server-fts
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fts-mcp
+  namespace: aegis
+  labels:
+    k8s-app: fts-mcp
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # MCP keeps SSE streams open; the CERN service allows 300 s.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - fts.af.atlas-ml.org
+      secretName: letsencrypt-generated-fts-mcp
+  rules:
+    - host: fts.af.atlas-ml.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mcp-server-fts
+                port:
+                  number: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server-fts
+  namespace: aegis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-server-fts
+  template:
+    metadata:
+      labels:
+        app: mcp-server-fts
+        role: mcp-server
+    spec:
+      serviceAccountName: mcp-server-fts
+      automountServiceAccountToken: false
+      volumes:
+        # Renewed by the x509-secrets cronjob; mounted whole (no subPath) so renewals show up.
+        - name: x509-secret
+          secret:
+            secretName: x509-proxy
+            defaultMode: 292
+      containers:
+        # Checks Keycloak tokens / AF API keys and forwards /mcp to fts4-mcp.cern.ch,
+        # presenting the robot's grid proxy (the DN registered with the FTS team).
+        - name: fts-auth-proxy
+          image: ivukotic/mcp-server-fts
+          ports:
+            - containerPort: 8000
+          env:
+            - name: UPSTREAM_URL
+              value: https://fts4-mcp.cern.ch/mcp
+            - name: KEYCLOAK_AUDIENCE
+              value: fts-mcp
+            - name: MCP_RESOURCE_URL
+              value: https://fts.af.atlas-ml.org/mcp
+          envFrom:
+            - secretRef:
+                name: mcp-keys
+            - configMapRef:
+                name: keycloak-config
+          volumeMounts:
+            - name: x509-secret
+              readOnly: true
+              mountPath: /etc/grid-security-ro
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+        # Keeps the robot's proxy delegated to the service (fts-mcp --delegate), which
+        # queries FTS with it. Checks every 30 min, renews below 12 h, delegates for 24 h.
+        - name: fts-delegate
+          image: ivukotic/fts-mcp-delegate
+          env:
+            - name: FTS_MCP_URL
+              value: https://fts4-mcp.cern.ch
+          volumeMounts:
+            - name: x509-secret
+              readOnly: true
+              mountPath: /etc/grid-security-ro
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "10m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"

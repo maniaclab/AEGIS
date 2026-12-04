@@ -216,6 +216,47 @@ roleRef:
 
 
 # ──────────────────────────────────────────────────────────────
+# MCP – FTS (auth proxy to fts4-mcp.cern.ch)
+# ──────────────────────────────────────────────────────────────
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-server-fts
+  namespace: aegis
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-server-fts-role
+  namespace: aegis
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["mcp-keys", "x509-proxy"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["keycloak-config"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-server-fts-rolebinding
+  namespace: aegis
+subjects:
+  - kind: ServiceAccount
+    name: mcp-server-fts
+    namespace: aegis
+roleRef:
+  kind: Role
+  name: mcp-server-fts-role
+  apiGroup: rbac.authorization.k8s.io
+
+
+# ──────────────────────────────────────────────────────────────
 # MCP – GGUS
 # ──────────────────────────────────────────────────────────────
 ---

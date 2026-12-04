@@ -16,7 +16,7 @@ AEGIS has four parts:
 
 | Part | What it is | Where |
 | --- | --- | --- |
-| **MCP servers** | Tools that let any MCP client (Claude, ChatGPT, VS Code, OpenClaw, the AF chatbot) query CRIC, Rucio, GGUS and ATLAS monitoring data in Elasticsearch | [`mcps/`](mcps/README.md) |
+| **MCP servers** | Tools that let any MCP client (Claude, ChatGPT, VS Code, OpenClaw, the AF chatbot) query CRIC, Rucio, FTS, GGUS and ATLAS monitoring data in Elasticsearch | [`mcps/`](mcps/README.md) |
 | **Agents** | Specialist AI agents that watch parts of the system, write daily reports and help operators | OpenClaw on two NVIDIA DGX Sparks ([`on_prem/`](on_prem/spark2/README.md)) |
 | **OWL** | The ATLAS AI Librarian: a curated, cited and versioned knowledge store | [`mcps/OWL/`](mcps/OWL/README.md) |
 | **Agent state export** | A daily dump of every agent's definition and memory into git, for review and portability | [`agents-export/`](agents-export/README.md) |
@@ -62,6 +62,7 @@ HTTP**. Full setup instructions for every client are in [mcps/README.md](mcps/RE
 | --- | --- | --- |
 | [CRIC](mcps/CRIC/README.md) | ATLAS CRIC: sites, PanDA queues, DDM endpoints and their statuses | `https://cric.af.atlas-ml.org/mcp` |
 | [Elasticsearch](mcps/Elasticsearch/README.md) | Search over ATLAS monitoring data in the UChicago Elasticsearch: PanDA jobs and tasks, FTS transfers, perfSONAR, WLCG site network traffic, … | `https://es.af.atlas-ml.org/mcp` |
+| [FTS](mcps/FTS/README.md) | ATLAS file transfers in FTS: jobs, files, failures, link and storage configuration | `https://fts.af.atlas-ml.org/mcp` |
 | [GGUS](mcps/GGUS/README.md) | Read, create and update GGUS helpdesk tickets | `https://ggus.af.atlas-ml.org/mcp` |
 | [Rucio](mcps/Rucio/README.md) | ATLAS Rucio: datasets, replicas, rules, RSEs | `https://rucio.af.atlas-ml.org/mcp` |
 | [OWL](mcps/OWL/README.md) | The ATLAS AI Librarian (early phase) | `https://owl.af.atlas-ml.org/mcp` |

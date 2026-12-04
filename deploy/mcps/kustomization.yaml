@@ -4,6 +4,7 @@ resources:
   - es_mcp.yaml
   - cric_mcp.yaml
   - rucio_mcp.yaml
+  - fts_mcp.yaml
   - ggus_mcp.yaml
   - owl_mcp.yaml
   - network_policy.yaml

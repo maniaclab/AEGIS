@@ -122,6 +122,36 @@ jobs:
             org.opencontainers.image.created=${{ steps.date.outputs.created }}
             org.opencontainers.image.vendor=maniaclab
 
+      - name: Build and Push FTS MCP Auth Proxy Image
+        uses: docker/build-push-action@v7
+        with:
+          context: mcps/FTS
+          file: mcps/FTS/Dockerfile
+          push: true
+          tags: "ivukotic/mcp-server-fts:latest,ivukotic/mcp-server-fts:${{ steps.date.outputs.date }}"
+          labels: |
+            org.opencontainers.image.title=mcp-server-fts
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.date.outputs.date }}
+            org.opencontainers.image.created=${{ steps.date.outputs.created }}
+            org.opencontainers.image.vendor=maniaclab
+
+      - name: Build and Push FTS MCP Delegation Sidecar Image
+        uses: docker/build-push-action@v7
+        with:
+          context: mcps/FTS/delegate
+          file: mcps/FTS/delegate/Dockerfile
+          push: true
+          tags: "ivukotic/fts-mcp-delegate:latest,ivukotic/fts-mcp-delegate:${{ steps.date.outputs.date }}"
+          labels: |
+            org.opencontainers.image.title=fts-mcp-delegate
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.date.outputs.date }}
+            org.opencontainers.image.created=${{ steps.date.outputs.created }}
+            org.opencontainers.image.vendor=maniaclab
+
       - name: Build and Push CRIC MCP Image
         uses: docker/build-push-action@v7
         with:

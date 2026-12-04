@@ -1,0 +1,87 @@
+"""Keep the AF robot's grid proxy delegated to the central fts-mcp service.
+
+The service queries FTS with a proxy each registered DN delegated to it, for at most
+24 hours. This loop checks the robot's delegation every CHECK_SECONDS and delegates
+again (``fts-mcp --delegate``, the same code) when there is none or it ends within
+RENEW_BELOW_HOURS. The x509 cronjob renews the proxy file; nothing here writes it.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import signal
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from fts_mcp.delegate import client_context, delegate, load_credential, service_client
+
+URL = os.environ.get("FTS_MCP_URL", "https://fts4-mcp.cern.ch").rstrip("/")
+PROXY = Path(os.environ.get("X509_USER_PROXY", "/etc/grid-security-ro/x509up"))
+HOURS = float(os.environ.get("DELEGATION_HOURS", "24"))
+RENEW_BELOW = timedelta(hours=float(os.environ.get("RENEW_BELOW_HOURS", "12")))
+CHECK_SECONDS = int(os.environ.get("CHECK_SECONDS", "1800"))
+RETRY_SECONDS = int(os.environ.get("RETRY_SECONDS", "300"))
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)-5s %(message)s",
+    stream=sys.stdout,
+)
+log = logging.getLogger("fts-delegate")
+
+
+def delegation_end() -> datetime | None:
+    """When the robot's current delegation ends, or None when it has none."""
+    with service_client(URL, client_context(PROXY, None, None)) as c:
+        whoami = c.get("/whoami")
+        whoami.raise_for_status()
+        dlg_id = whoami.json()["delegation_id"]
+        info = c.get(f"/delegation/{dlg_id}")
+        info.raise_for_status()
+        data = info.json()
+    if not data:
+        return None
+    end = datetime.strptime(data["termination_time"], "%Y-%m-%dT%H:%M:%S")
+    return end.replace(tzinfo=timezone.utc)
+
+
+def proxy_end() -> datetime:
+    chain, _ = load_credential(PROXY, None)
+    return min(c.not_valid_after_utc for c in chain)
+
+
+def check_once() -> int:
+    """Delegate if needed; returns how many seconds to wait before the next check."""
+    if not PROXY.is_file():
+        log.warning("no grid proxy at %s yet", PROXY)
+        return RETRY_SECONDS
+    now = datetime.now(timezone.utc)
+    end = delegation_end()
+    if end is not None and end - now > RENEW_BELOW:
+        log.info("delegation valid until %s UTC", f"{end:%Y-%m-%d %H:%M}")
+        return CHECK_SECONDS
+    reason = "none" if end is None else f"ends {end:%Y-%m-%d %H:%M} UTC"
+    log.info("delegating (current delegation: %s, proxy ends %s UTC)", reason, f"{proxy_end():%Y-%m-%d %H:%M}")
+    info = delegate(URL, PROXY, None, timedelta(hours=HOURS))
+    log.info("delegated to %s until %s UTC", URL, info.get("termination_time"))
+    return CHECK_SECONDS
+
+
+def main() -> None:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    log.info("keeping %s delegated to %s (%sh, renew below %s)", PROXY, URL, HOURS, RENEW_BELOW)
+    while True:
+        try:
+            wait = check_once()
+        except Exception as exc:  # network, TLS, refusal: try again soon
+            # Messages carry URLs and service text only: the proxy's key is never in them.
+            log.error("delegation check failed: %s: %s", type(exc).__name__, exc)
+            wait = RETRY_SECONDS
+        time.sleep(wait)
+
+
+if __name__ == "__main__":
+    main()
