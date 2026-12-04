@@ -111,8 +111,9 @@ The pod runs two containers, from two images built from this directory:
 The central service works in two steps. Apache checks the client certificate's DN against a
 gridmap of registered users. fts-mcp then queries FTS with a proxy that DN delegated to it,
 for at most 24 hours. [delegate/delegate_loop.py](delegate/delegate_loop.py) checks the
-delegation every 30 minutes. It delegates again for 24 hours when there is none or less than
-12 hours are left. It uses fts-mcp's own `--delegate` code (release pinned in the
+delegation every 30 minutes. A delegation cannot outlive the proxy it is made from, so it
+delegates again only when there is none, or when that would move its end at least an hour
+later (up to 24 hours ahead): in practice, soon after the cronjob renews the proxy. It uses fts-mcp's own `--delegate` code (release pinned in the
 [Dockerfile](delegate/Dockerfile)). The robot's private key never leaves the pod: the service
 creates a key, and the sidecar signs a proxy for it.
 
@@ -136,7 +137,7 @@ What the auth proxy does to each request:
 | `UPSTREAM_URL` | proxy | `https://fts4-mcp.cern.ch/mcp` |
 | `KEYCLOAK_AUDIENCE`, `MCP_RESOURCE_URL` | proxy | `fts-mcp` and `https://fts.af.atlas-ml.org/mcp`, plus the [common variables](../README.md#for-maintainers) |
 | `FTS_MCP_URL` | delegate | `https://fts4-mcp.cern.ch` |
-| `DELEGATION_HOURS`, `RENEW_BELOW_HOURS`, `CHECK_SECONDS` | delegate | 24, 12 and 1800 by default |
+| `DELEGATION_HOURS`, `MIN_GAIN_MINUTES`, `CHECK_SECONDS` | delegate | 24, 60 and 1800 by default |
 | `X509_USER_PROXY`, `X509_CERT_DIR` | both | `/etc/grid-security-ro/x509up` (the mounted secret) and the OSG CA certificates in the images |
 
 Deployment: [fts_mcp.yaml](../../deploy/mcps/fts_mcp.yaml) (UChicago cluster only).

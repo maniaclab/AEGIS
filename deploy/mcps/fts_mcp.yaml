@@ -101,7 +101,8 @@ spec:
               memory: "256Mi"
               cpu: "250m"
         # Keeps the robot's proxy delegated to the service (fts-mcp --delegate), which
-        # queries FTS with it. Checks every 30 min, renews below 12 h, delegates for 24 h.
+        # queries FTS with it. Checks every 30 min; delegates again when that would extend the
+        # delegation by 1 h or more (i.e. after the proxy is renewed), for up to 24 h.
         - name: fts-delegate
           image: ivukotic/fts-mcp-delegate
           env:

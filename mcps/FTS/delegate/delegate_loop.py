@@ -1,9 +1,11 @@
 """Keep the AF robot's grid proxy delegated to the central fts-mcp service.
 
 The service queries FTS with a proxy each registered DN delegated to it, for at most
-24 hours. This loop checks the robot's delegation every CHECK_SECONDS and delegates
-again (``fts-mcp --delegate``, the same code) when there is none or it ends within
-RENEW_BELOW_HOURS. The x509 cronjob renews the proxy file; nothing here writes it.
+24 hours, and never past the end of the proxy it was made from. This loop checks the
+robot's delegation every CHECK_SECONDS and delegates again (``fts-mcp --delegate``, the
+same code) when there is none, or when doing so would move its end later by at least
+MIN_GAIN_MINUTES: in practice, after the x509 cronjob has renewed the proxy file.
+Nothing here writes that file.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from fts_mcp.delegate import client_context, delegate, load_credential, service_
 URL = os.environ.get("FTS_MCP_URL", "https://fts4-mcp.cern.ch").rstrip("/")
 PROXY = Path(os.environ.get("X509_USER_PROXY", "/etc/grid-security-ro/x509up"))
 HOURS = float(os.environ.get("DELEGATION_HOURS", "24"))
-RENEW_BELOW = timedelta(hours=float(os.environ.get("RENEW_BELOW_HOURS", "12")))
+MIN_GAIN = timedelta(minutes=float(os.environ.get("MIN_GAIN_MINUTES", "60")))
 CHECK_SECONDS = int(os.environ.get("CHECK_SECONDS", "1800"))
 RETRY_SECONDS = int(os.environ.get("RETRY_SECONDS", "300"))
 
@@ -31,6 +33,8 @@ logging.basicConfig(
     stream=sys.stdout,
 )
 log = logging.getLogger("fts-delegate")
+# One line per HTTP request is noise every check; failures still surface as exceptions.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def delegation_end() -> datetime | None:
@@ -60,11 +64,13 @@ def check_once() -> int:
         return RETRY_SECONDS
     now = datetime.now(timezone.utc)
     end = delegation_end()
-    if end is not None and end - now > RENEW_BELOW:
+    # A new delegation cannot outlive the proxy, so only a renewed proxy can extend it.
+    reachable = min(now + timedelta(hours=HOURS), proxy_end())
+    if end is not None and reachable - end < MIN_GAIN:
         log.info("delegation valid until %s UTC", f"{end:%Y-%m-%d %H:%M}")
         return CHECK_SECONDS
     reason = "none" if end is None else f"ends {end:%Y-%m-%d %H:%M} UTC"
-    log.info("delegating (current delegation: %s, proxy ends %s UTC)", reason, f"{proxy_end():%Y-%m-%d %H:%M}")
+    log.info("delegating (current delegation: %s, can reach %s UTC)", reason, f"{reachable:%Y-%m-%d %H:%M}")
     info = delegate(URL, PROXY, None, timedelta(hours=HOURS))
     log.info("delegated to %s until %s UTC", URL, info.get("termination_time"))
     return CHECK_SECONDS
@@ -72,7 +78,7 @@ def check_once() -> int:
 
 def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    log.info("keeping %s delegated to %s (%sh, renew below %s)", PROXY, URL, HOURS, RENEW_BELOW)
+    log.info("keeping %s delegated to %s (up to %sh, renew to gain %s)", PROXY, URL, HOURS, MIN_GAIN)
     while True:
         try:
             wait = check_once()
