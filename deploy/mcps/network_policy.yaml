@@ -21,6 +21,14 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: ingress-nginx
+    # Allow the Envoy proxies of the af-public Gateway (MCPs exposed via HTTPRoute).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: af-public
     # Allow pods within aegis itself (e.g. chatbots calling MCPs
     # internally).  Remove this rule if intra-namespace access should also
     # be locked down.
