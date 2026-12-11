@@ -12,35 +12,33 @@ spec:
       targetPort: 8000
   type: ClusterIP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+# Exposes the server at https://fts.af.atlas-ml.org/mcp through the AF's shared
+# Envoy Gateway. TLS is terminated there with the *.af.atlas-ml.org wildcard cert,
+# and the Gateway's http-atlas-ml listener already redirects plain HTTP to HTTPS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
   name: fts-mcp
   namespace: aegis
   labels:
     k8s-app: fts-mcp
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    # MCP keeps SSE streams open; the CERN service allows 300 s.
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
 spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - fts.af.atlas-ml.org
-      secretName: letsencrypt-generated-fts-mcp
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: af-public
+      namespace: envoy-gateway-system
+      sectionName: https-atlas-ml
+  hostnames:
+    - fts.af.atlas-ml.org
   rules:
-    - host: fts.af.atlas-ml.org
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: mcp-server-fts
-                port:
-                  number: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: mcp-server-fts
+          port: 80
 ---
 apiVersion: apps/v1
 kind: Deployment

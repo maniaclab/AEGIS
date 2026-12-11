@@ -21,32 +21,33 @@ spec:
       targetPort: 8000
   type: ClusterIP
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+# Exposes the server at https://owl.af.atlas-ml.org/mcp through the AF's shared
+# Envoy Gateway. TLS is terminated there with the *.af.atlas-ml.org wildcard cert,
+# and the Gateway's http-atlas-ml listener already redirects plain HTTP to HTTPS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
   name: owl-mcp
   namespace: aegis
   labels:
     k8s-app: owl-mcp
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - owl.af.atlas-ml.org
-      secretName: letsencrypt-generated-owl-mcp
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: af-public
+      namespace: envoy-gateway-system
+      sectionName: https-atlas-ml
+  hostnames:
+    - owl.af.atlas-ml.org
   rules:
-    - host: owl.af.atlas-ml.org
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: mcp-server-owl
-                port:
-                  number: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: mcp-server-owl
+          port: 80
 ---
 apiVersion: apps/v1
 kind: Deployment

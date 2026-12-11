@@ -152,9 +152,9 @@ build plan.
 | Clusters | Two separate deployments, both in namespace `aegis`: [`deploy/`](deploy/) on the UChicago AF Kubernetes cluster (hosting only), and [`deploy-CERN/`](deploy-CERN/) on the ATLAS Analytics cluster at CERN OpenStack. Sealed secrets are encrypted per cluster, so each directory has its own `*-sealed.yaml` files |
 | Delivery | On the UChicago AF cluster, Flux watches `main` of this repository and applies [`deploy/`](deploy/) (Kustomize: `base/` for namespace, secrets, RBAC, config, Postgres and the Spark relay; `mcps/` for the servers and network policy). **Pushing to `main` deploys.** |
 | Images | Built by [`.github/workflows/mcp_builder.yaml`](.github/workflows/mcp_builder.yaml) on push to `main` and pushed to `harbor.af.uchicago.edu/maniaclab/mcp-server-<name>`, tagged with the date and `latest` |
-| Ingress | `<name>.af.atlas-ml.org`, nginx with cert-manager |
+| Ingress | `<name>.af.atlas-ml.org`, an HTTPRoute per MCP on the AF's shared Envoy Gateway (`af-public`, listener `https-atlas-ml`), which terminates TLS with a `*.af.atlas-ml.org` wildcard certificate and redirects HTTP to HTTPS |
 | Secrets | SealedSecrets only: `kubeseal --controller-name sealed-secrets --controller-namespace kube-system --format yaml` |
-| Isolation | Each workload has its own ServiceAccount and a Role that can read only the Secrets and ConfigMaps it uses. A NetworkPolicy lets only the ingress controller and the namespace itself reach the MCP pods |
+| Isolation | Each workload has its own ServiceAccount and a Role that can read only the Secrets and ConfigMaps it uses. A NetworkPolicy lets only the Gateway's Envoy proxies and the namespace itself reach the MCP pods |
 | Scale | One replica each, no PodDisruptionBudgets |
 | Local models | The campus network blocks the cluster from reaching the Sparks, so `spark-relay` (Tailscale in userspace mode plus socat) forwards OWL's requests over the tailnet to the vLLM on Spark 1. A tailnet ACL limits the relay to that one port |
 
