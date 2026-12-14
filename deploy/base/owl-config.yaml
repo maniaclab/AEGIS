@@ -26,7 +26,7 @@ data:
 
   # Rare path — adjudication of scope qualifications and true conflicts.
   OWL_STRONG_BASE_URL: "https://api.openai.com/v1"
-  OWL_MODEL_STRONG: "gpt-5"
+  OWL_MODEL_STRONG: "gpt-5.4"
 
   # Which tier extracts claims and judges novelty: cheap (vLLM, default) or strong
   # (hosted; much better claims and duplicate detection, ~$0.20 per memory file, and the
